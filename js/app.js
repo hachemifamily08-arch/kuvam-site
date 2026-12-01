@@ -1,12 +1,11 @@
 import { t, getLang, setLang } from './i18n.js';
 import { CATEGORIES, PRODUCTS, WILAYAS, CONTACT } from './data.js';
-import { cart, toast } from './cart.js';
 
 const app = document.getElementById('app');
 const nav = document.getElementById('nav');
 const footer = document.getElementById('footer');
-const cartLink = document.getElementById('cartLink');
 const langBtn = document.getElementById('langBtn');
+const toastEl = document.getElementById('toast');
 
 // Textes propres à la mise en page (le reste vient de i18n.js)
 const TX = {
@@ -14,7 +13,7 @@ const TX = {
     new: 'Nouveautés', shop_now: 'Découvrir la collection', by_cat: 'Acheter par univers',
     why_1: 'Fabriqué à la main à Blida', why_2: 'Livraison dans toute l’Algérie', why_3: 'Paiement à la livraison',
     categories: 'Univers', sort: 'Trier', sort_default: 'Pertinence', sort_asc: 'Prix croissant', sort_desc: 'Prix décroissant',
-    results: 'produits', back: 'Retour à la boutique',
+    results: 'produits', back: 'Retour à la boutique', order_product: 'Vous commandez',
     d_details: 'Détails', d_delivery: 'Livraison', d_payment: 'Paiement', d_returns: 'Retours',
     d_details_txt: 'Pièce unique réalisée à la main. Les dimensions et finitions peuvent légèrement varier.',
     d_delivery_txt: 'Livraison dans toutes les wilayas. Délai indicatif de 3 à 7 jours ouvrés.',
@@ -25,7 +24,7 @@ const TX = {
     new: 'الجديد', shop_now: 'اكتشف المجموعة', by_cat: 'تسوّق حسب الفئة',
     why_1: 'مصنوع يدويًا في البليدة', why_2: 'توصيل إلى كل ولايات الجزائر', why_3: 'الدفع عند الاستلام',
     categories: 'الفئات', sort: 'ترتيب', sort_default: 'الأكثر صلة', sort_asc: 'السعر: من الأقل', sort_desc: 'السعر: من الأعلى',
-    results: 'منتجات', back: 'العودة إلى المتجر',
+    results: 'منتجات', back: 'العودة إلى المتجر', order_product: 'أنت تطلب',
     d_details: 'التفاصيل', d_delivery: 'التوصيل', d_payment: 'الدفع', d_returns: 'الإرجاع',
     d_details_txt: 'قطعة فريدة مصنوعة يدويًا. قد تختلف الأبعاد والتشطيب قليلًا.',
     d_delivery_txt: 'التوصيل إلى كل الولايات. المدة التقريبية من 3 إلى 7 أيام عمل.',
@@ -47,6 +46,13 @@ const NAV = [
   ['catalogue', 'nav_catalog'],
   ['contact', 'nav_contact'],
 ];
+
+function toast(message) {
+  toastEl.textContent = message;
+  toastEl.classList.add('show');
+  clearTimeout(toastEl._hide);
+  toastEl._hide = setTimeout(() => toastEl.classList.remove('show'), 2200);
+}
 
 function productCard(p) {
   return `
@@ -136,7 +142,7 @@ const views = {
           <h1>${L(p.name)}</h1>
           <p class="price big">${money(p.price)}</p>
           <p class="desc">${L(p.desc)}</p>
-          <button type="button" class="btn" data-add="${p.id}">${t('add_cart')}</button>
+          <a class="btn" href="#/commander/${p.id}">${t('checkout')}</a>
           <div class="accordion">
             <details open><summary>${tx('d_details')}</summary><p>${tx('d_details_txt')}</p></details>
             <details><summary>${tx('d_delivery')}</summary><p>${tx('d_delivery_txt')}</p></details>
@@ -147,33 +153,21 @@ const views = {
       </div>`;
   },
 
-  panier: () => {
-    if (!cart.count()) {
-      return `
-        <h1 class="page-title">${t('cart')}</h1>
-        <p>${t('empty_cart')}</p>
-        <a class="btn" href="#/catalogue">${t('continue_shopping')}</a>`;
-    }
-    return `
-      <h1 class="page-title">${t('cart')}</h1>
-      <div class="cart-list">
-        ${cart.items().map((i) => `
-          <div class="line">
-            <div class="line-info"><strong>${i.name}</strong><span class="muted small">${money(i.price)}</span></div>
-            <input type="number" min="1" max="99" value="${i.qty}" data-qty="${i.key}" aria-label="${t('qty')}">
-            <strong>${money(i.price * i.qty)}</strong>
-            <button type="button" class="link" data-remove="${i.key}">${t('remove')}</button>
-          </div>`).join('')}
-      </div>
-      <div class="summary"><span>${t('total')}</span><strong>${money(cart.total())}</strong></div>
-      <a class="btn" href="#/commande">${t('checkout')}</a>`;
-  },
-
-  commande: () => {
-    if (!cart.count()) return `<h1 class="page-title">${t('checkout')}</h1><p>${t('empty_cart')}</p>`;
+  commander: (id) => {
+    const p = findProduct(id);
+    if (!p) return `<p>${t('not_found')}</p>`;
     return `
       <h1 class="page-title">${t('checkout')}</h1>
-      <form id="orderForm" class="form" novalidate>
+      <div class="order-product">
+        <div class="tile" style="background:${p.color}"><span>${L(p.name).charAt(0)}</span></div>
+        <div>
+          <p class="muted small">${tx('order_product')}</p>
+          <strong>${L(p.name)}</strong>
+          <p class="muted small">${money(p.price)}</p>
+        </div>
+      </div>
+      <form id="orderForm" class="form" novalidate data-product="${p.id}">
+        <label>${t('qty')}<input type="number" name="qty" min="1" max="99" value="1"></label>
         <label>${t('name')}<input name="name" required autocomplete="name"></label>
         <label>${t('phone')}<input name="phone" required inputmode="tel" pattern="0[5-7][0-9]{8}" placeholder="05XXXXXXXX"></label>
         <label>${t('wilaya')}
@@ -186,9 +180,8 @@ const views = {
         <fieldset>
           <legend>${t('payment')}</legend>
           <label class="radio"><input type="radio" name="payment" value="cod" checked> ${t('cod')}</label>
-          <label class="radio disabled"><input type="radio" name="payment" value="online" disabled> ${t('online')}</label>
         </fieldset>
-        <div class="summary"><span>${t('total')}</span><strong>${money(cart.total())}</strong></div>
+        <div class="summary"><span>${t('total')}</span><strong data-total>${money(p.price)}</strong></div>
         <button type="submit" class="btn">${t('place_order')}</button>
         <p class="form-msg" id="formMsg" role="alert"></p>
       </form>`;
@@ -200,6 +193,13 @@ const views = {
     <p><strong>${CONTACT.city}</strong><br>${CONTACT.phone}<br>${CONTACT.email}</p>`,
 };
 
+function updateTotal(form) {
+  const p = findProduct(form.dataset.product);
+  if (!p) return;
+  const qty = Math.min(99, Math.max(1, Math.round(Number(form.qty.value) || 1)));
+  form.querySelector('[data-total]').textContent = money(p.price * qty);
+}
+
 async function onOrderSubmit(e) {
   e.preventDefault();
   const form = e.target;
@@ -207,7 +207,11 @@ async function onOrderSubmit(e) {
   msg.textContent = '';
 
   if (!form.reportValidity()) return;
+  const p = findProduct(form.dataset.product);
+  if (!p) return;
+
   const fd = new FormData(form);
+  const qty = Math.min(99, Math.max(1, Math.round(Number(fd.get('qty')) || 1)));
 
   const payload = {
     customer: {
@@ -216,9 +220,9 @@ async function onOrderSubmit(e) {
       wilaya: fd.get('wilaya'),
       address: fd.get('address'),
     },
-    items: cart.items().map((i) => ({ id: i.id, name: i.name, price: i.price, qty: i.qty })),
-    total: cart.total(),
-    payment: fd.get('payment') || 'cod',
+    items: [{ id: p.id, name: L(p.name), price: p.price, qty }],
+    total: p.price * qty,
+    payment: 'cod',
   };
 
   try {
@@ -229,7 +233,6 @@ async function onOrderSubmit(e) {
     });
     const data = await res.json();
     if (!res.ok || !data.ok) throw new Error(data.error || 'order_failed');
-    cart.clear();
     app.innerHTML = `
       <section class="thanks">
         <h1>${t('order_ok')}</h1>
@@ -242,10 +245,6 @@ async function onOrderSubmit(e) {
   }
 }
 
-function updateCartCount() {
-  cartLink.textContent = `${t('cart')} (${cart.count()})`;
-}
-
 function renderShell() {
   document.querySelector('.logo').textContent = t('brand');
   document.title = t('brand');
@@ -253,16 +252,17 @@ function renderShell() {
     `<a href="#/${view}" class="${current === view ? 'on' : ''}">${t(key)}</a>`).join('');
   footer.textContent = `© ${new Date().getFullYear()} ${t('brand')} · ${CONTACT.city}`;
   langBtn.textContent = getLang() === 'fr' ? 'عربي' : 'Français';
-  updateCartCount();
 }
 
 function route() {
   const [, view = '', arg] = (location.hash || '#/').split('/');
   current = views[view] ? view : '';
 
-  if (current === 'produit') app.innerHTML = views.produit(arg);
-  else if (current === 'catalogue') app.innerHTML = views.catalogue(arg);
-  else app.innerHTML = views[current]();
+  if (current === 'produit' || current === 'commander' || current === 'catalogue') {
+    app.innerHTML = views[current](arg);
+  } else {
+    app.innerHTML = views[current]();
+  }
 
   renderShell();
   window.scrollTo(0, 0);
@@ -270,27 +270,16 @@ function route() {
 
 /* ---------- événements ---------- */
 
-document.addEventListener('click', (e) => {
-  const add = e.target.closest('[data-add]');
-  if (add) {
-    const p = findProduct(add.dataset.add);
-    if (p) {
-      cart.add({ id: p.id, name: L(p.name), price: p.price });
-      toast(t('added'));
-    }
-    return;
-  }
-  const rm = e.target.closest('[data-remove]');
-  if (rm) cart.remove(rm.dataset.remove);
-});
-
 document.addEventListener('change', (e) => {
-  if (e.target.dataset && e.target.dataset.qty) {
-    cart.setQty(e.target.dataset.qty, Number(e.target.value) || 1);
-  }
   if (e.target.dataset && e.target.hasAttribute('data-sort')) {
     sortBy = e.target.value;
     route();
+  }
+});
+
+document.addEventListener('input', (e) => {
+  if (e.target.name === 'qty' && e.target.form && e.target.form.id === 'orderForm') {
+    updateTotal(e.target.form);
   }
 });
 
@@ -304,9 +293,5 @@ langBtn.addEventListener('click', () => {
 });
 
 window.addEventListener('hashchange', route);
-window.addEventListener('cart:change', () => {
-  updateCartCount();
-  if (current === 'panier') route();
-});
 
 route();
