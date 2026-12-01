@@ -1,7 +1,6 @@
 import { t, getLang, setLang } from './i18n.js';
 import { CATEGORIES, PRODUCTS, WILAYAS, CONTACT } from './data.js';
 import { cart, toast } from './cart.js';
-import { mountConfigurator, unmountConfigurator } from './configurator.js';
 
 const app = document.getElementById('app');
 const nav = document.getElementById('nav');
@@ -9,18 +8,45 @@ const footer = document.getElementById('footer');
 const cartLink = document.getElementById('cartLink');
 const langBtn = document.getElementById('langBtn');
 
+// Textes propres à la mise en page (le reste vient de i18n.js)
+const TX = {
+  fr: {
+    new: 'Nouveautés', shop_now: 'Découvrir la collection', by_cat: 'Acheter par univers',
+    why_1: 'Fabriqué à la main à Blida', why_2: 'Livraison dans toute l’Algérie', why_3: 'Paiement à la livraison',
+    categories: 'Univers', sort: 'Trier', sort_default: 'Pertinence', sort_asc: 'Prix croissant', sort_desc: 'Prix décroissant',
+    results: 'produits', back: 'Retour à la boutique',
+    d_details: 'Détails', d_delivery: 'Livraison', d_payment: 'Paiement', d_returns: 'Retours',
+    d_details_txt: 'Pièce unique réalisée à la main. Les dimensions et finitions peuvent légèrement varier.',
+    d_delivery_txt: 'Livraison dans toutes les wilayas. Délai indicatif de 3 à 7 jours ouvrés.',
+    d_payment_txt: 'Paiement à la livraison. Le montant est réglé au livreur à la réception.',
+    d_returns_txt: 'Retour accepté sous 7 jours si le produit n’a pas été utilisé.',
+  },
+  ar: {
+    new: 'الجديد', shop_now: 'اكتشف المجموعة', by_cat: 'تسوّق حسب الفئة',
+    why_1: 'مصنوع يدويًا في البليدة', why_2: 'توصيل إلى كل ولايات الجزائر', why_3: 'الدفع عند الاستلام',
+    categories: 'الفئات', sort: 'ترتيب', sort_default: 'الأكثر صلة', sort_asc: 'السعر: من الأقل', sort_desc: 'السعر: من الأعلى',
+    results: 'منتجات', back: 'العودة إلى المتجر',
+    d_details: 'التفاصيل', d_delivery: 'التوصيل', d_payment: 'الدفع', d_returns: 'الإرجاع',
+    d_details_txt: 'قطعة فريدة مصنوعة يدويًا. قد تختلف الأبعاد والتشطيب قليلًا.',
+    d_delivery_txt: 'التوصيل إلى كل الولايات. المدة التقريبية من 3 إلى 7 أيام عمل.',
+    d_payment_txt: 'الدفع عند الاستلام. يُدفع المبلغ للمندوب عند الاستلام.',
+    d_returns_txt: 'الإرجاع مقبول خلال 7 أيام إذا لم يُستخدم المنتج.',
+  },
+};
+const tx = (k) => (TX[getLang()] ?? TX.fr)[k] ?? k;
+
 const L = (o) => o[getLang()] ?? o.fr;
 const money = (n) => `${new Intl.NumberFormat(getLang() === 'ar' ? 'ar-DZ' : 'fr-DZ').format(n)} DA`;
 const findProduct = (id) => PRODUCTS.find((p) => p.id === id);
 
+let current = '';
+let sortBy = 'default';
+
 const NAV = [
   ['', 'nav_home'],
   ['catalogue', 'nav_catalog'],
-  ['configurateur', 'nav_config'],
   ['contact', 'nav_contact'],
 ];
-
-let current = '';
 
 function productCard(p) {
   return `
@@ -34,32 +60,68 @@ function productCard(p) {
 const views = {
   '': () => `
     <section class="hero">
-      <h1>${t('hero_title')}</h1>
-      <p>${t('hero_sub')}</p>
-      <div class="actions">
-        <a class="btn" href="#/configurateur">${t('hero_cta')}</a>
-        <a class="btn ghost" href="#/catalogue">${t('shop_cats')}</a>
+      <div>
+        <p class="eyebrow">${tx('new')}</p>
+        <h1>${t('hero_title')}</h1>
+        <p>${t('hero_sub')}</p>
+        <a class="btn" href="#/catalogue">${tx('shop_now')}</a>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <span class="arch"></span><span class="disc"></span><span class="block"></span>
       </div>
     </section>
-    <section class="cats">
-      ${CATEGORIES.map((c) => `<a class="cat" href="#/catalogue/${c.id}">${L(c.name)}</a>`).join('')}
+
+    <section class="tiles">
+      ${CATEGORIES.map((c, i) => `<a class="tile-cat t${i % 3}" href="#/catalogue/${c.id}">${L(c.name)}</a>`).join('')}
     </section>
+
     <section>
-      <div class="row"><h2>${t('featured')}</h2><a href="#/catalogue">${t('see_all')} →</a></div>
+      <div class="section-head"><h2>${tx('new')}</h2><a href="#/catalogue">${t('see_all')}</a></div>
       <div class="grid-products">${PRODUCTS.slice(0, 4).map(productCard).join('')}</div>
+    </section>
+
+    <section class="why">
+      <div><h3>${tx('why_1')}</h3></div>
+      <div><h3>${tx('why_2')}</h3></div>
+      <div><h3>${tx('why_3')}</h3></div>
     </section>`,
 
   catalogue: (catId) => {
     const cat = CATEGORIES.find((c) => c.id === catId);
-    const list = PRODUCTS.filter((p) => !catId || p.cat === catId);
+    let list = PRODUCTS.filter((p) => !catId || p.cat === catId);
+    if (sortBy === 'asc') list = [...list].sort((a, b) => a.price - b.price);
+    if (sortBy === 'desc') list = [...list].sort((a, b) => b.price - a.price);
+
     return `
-      <h1>${cat ? L(cat.name) : t('nav_catalog')}</h1>
-      <div class="chips">
-        <a class="chip ${!cat ? 'on' : ''}" href="#/catalogue">${t('all')}</a>
-        ${CATEGORIES.map((c) => `<a class="chip ${catId === c.id ? 'on' : ''}" href="#/catalogue/${c.id}">${L(c.name)}</a>`).join('')}
+      <div class="page-head">
+        <div>
+          <p class="eyebrow">${tx('categories')}</p>
+          <h1>${cat ? L(cat.name) : t('nav_catalog')}</h1>
+        </div>
+        <p class="muted">${list.length} ${tx('results')}</p>
       </div>
-      <div class="grid-products">
-        ${list.length ? list.map(productCard).join('') : `<p class="muted">${t('no_products')}</p>`}
+      <div class="shop">
+        <aside class="filters">
+          <h3>${tx('categories')}</h3>
+          <ul>
+            <li><a class="${!cat ? 'on' : ''}" href="#/catalogue">${t('all')}</a></li>
+            ${CATEGORIES.map((c) => `<li><a class="${catId === c.id ? 'on' : ''}" href="#/catalogue/${c.id}">${L(c.name)}</a></li>`).join('')}
+          </ul>
+        </aside>
+        <div>
+          <div class="toolbar">
+            <label>${tx('sort')}
+              <select data-sort>
+                <option value="default" ${sortBy === 'default' ? 'selected' : ''}>${tx('sort_default')}</option>
+                <option value="asc" ${sortBy === 'asc' ? 'selected' : ''}>${tx('sort_asc')}</option>
+                <option value="desc" ${sortBy === 'desc' ? 'selected' : ''}>${tx('sort_desc')}</option>
+              </select>
+            </label>
+          </div>
+          <div class="grid-products">
+            ${list.length ? list.map(productCard).join('') : `<p class="muted">${t('no_products')}</p>`}
+          </div>
+        </div>
       </div>`;
   },
 
@@ -67,29 +129,33 @@ const views = {
     const p = findProduct(id);
     if (!p) return `<p>${t('not_found')}</p>`;
     return `
+      <a class="small muted" href="#/catalogue">← ${tx('back')}</a>
       <div class="product">
         <div class="tile big" style="background:${p.color}"><span>${L(p.name).charAt(0)}</span></div>
-        <div>
+        <div class="product-info">
           <h1>${L(p.name)}</h1>
           <p class="price big">${money(p.price)}</p>
-          <p>${L(p.desc)}</p>
+          <p class="desc">${L(p.desc)}</p>
           <button type="button" class="btn" data-add="${p.id}">${t('add_cart')}</button>
-          <p class="muted small">${t('delivery_note')}</p>
+          <div class="accordion">
+            <details open><summary>${tx('d_details')}</summary><p>${tx('d_details_txt')}</p></details>
+            <details><summary>${tx('d_delivery')}</summary><p>${tx('d_delivery_txt')}</p></details>
+            <details><summary>${tx('d_payment')}</summary><p>${tx('d_payment_txt')}</p></details>
+            <details><summary>${tx('d_returns')}</summary><p>${tx('d_returns_txt')}</p></details>
+          </div>
         </div>
       </div>`;
   },
 
-  configurateur: () => '<section class="cfg"></section>',
-
   panier: () => {
     if (!cart.count()) {
       return `
-        <h1>${t('cart')}</h1>
+        <h1 class="page-title">${t('cart')}</h1>
         <p>${t('empty_cart')}</p>
         <a class="btn" href="#/catalogue">${t('continue_shopping')}</a>`;
     }
     return `
-      <h1>${t('cart')}</h1>
+      <h1 class="page-title">${t('cart')}</h1>
       <div class="cart-list">
         ${cart.items().map((i) => `
           <div class="line">
@@ -104,9 +170,9 @@ const views = {
   },
 
   commande: () => {
-    if (!cart.count()) return `<h1>${t('checkout')}</h1><p>${t('empty_cart')}</p>`;
+    if (!cart.count()) return `<h1 class="page-title">${t('checkout')}</h1><p>${t('empty_cart')}</p>`;
     return `
-      <h1>${t('checkout')}</h1>
+      <h1 class="page-title">${t('checkout')}</h1>
       <form id="orderForm" class="form" novalidate>
         <label>${t('name')}<input name="name" required autocomplete="name"></label>
         <label>${t('phone')}<input name="phone" required inputmode="tel" pattern="0[5-7][0-9]{8}" placeholder="05XXXXXXXX"></label>
@@ -129,7 +195,7 @@ const views = {
   },
 
   contact: () => `
-    <h1>${t('contact_title')}</h1>
+    <h1 class="page-title">${t('contact_title')}</h1>
     <p>${t('contact_text')}</p>
     <p><strong>${CONTACT.city}</strong><br>${CONTACT.phone}<br>${CONTACT.email}</p>`,
 };
@@ -150,9 +216,7 @@ async function onOrderSubmit(e) {
       wilaya: fd.get('wilaya'),
       address: fd.get('address'),
     },
-    items: cart.items().map((i) => ({
-      id: i.id, name: i.name, price: i.price, qty: i.qty, config: i.config ?? null,
-    })),
+    items: cart.items().map((i) => ({ id: i.id, name: i.name, price: i.price, qty: i.qty })),
     total: cart.total(),
     payment: fd.get('payment') || 'cod',
   };
@@ -178,6 +242,10 @@ async function onOrderSubmit(e) {
   }
 }
 
+function updateCartCount() {
+  cartLink.textContent = `${t('cart')} (${cart.count()})`;
+}
+
 function renderShell() {
   document.querySelector('.logo').textContent = t('brand');
   document.title = t('brand');
@@ -188,25 +256,13 @@ function renderShell() {
   updateCartCount();
 }
 
-function updateCartCount() {
-  cartLink.textContent = `${t('cart')} (${cart.count()})`;
-}
-
 function route() {
   const [, view = '', arg] = (location.hash || '#/').split('/');
-  unmountConfigurator();
   current = views[view] ? view : '';
 
-  if (current === 'configurateur') {
-    app.innerHTML = views.configurateur();
-    mountConfigurator(app.querySelector('.cfg'));
-  } else if (current === 'produit') {
-    app.innerHTML = views.produit(arg);
-  } else if (current === 'catalogue') {
-    app.innerHTML = views.catalogue(arg);
-  } else {
-    app.innerHTML = views[current]();
-  }
+  if (current === 'produit') app.innerHTML = views.produit(arg);
+  else if (current === 'catalogue') app.innerHTML = views.catalogue(arg);
+  else app.innerHTML = views[current]();
 
   renderShell();
   window.scrollTo(0, 0);
@@ -231,6 +287,10 @@ document.addEventListener('click', (e) => {
 document.addEventListener('change', (e) => {
   if (e.target.dataset && e.target.dataset.qty) {
     cart.setQty(e.target.dataset.qty, Number(e.target.value) || 1);
+  }
+  if (e.target.dataset && e.target.hasAttribute('data-sort')) {
+    sortBy = e.target.value;
+    route();
   }
 });
 

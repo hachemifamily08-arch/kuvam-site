@@ -10,7 +10,6 @@ css/style.css         styles
 js/i18n.js            textes FR / AR et bascule de langue
 js/data.js            catalogue, catégories, wilayas, contact  ← à modifier en premier
 js/cart.js            panier (localStorage)
-js/configurator.js    configurateur modulaire : devis temps réel + aperçu 3D (Three.js)
 js/app.js             routeur (hash), pages, commande
 functions/api/order.js  POST /api/order (Cloudflare Pages Function)
 ```
@@ -26,7 +25,6 @@ functions/api/order.js  POST /api/order (Cloudflare Pages Function)
 ## Personnaliser
 
 - **Produits, prix, catégories** : `js/data.js`.
-- **Prix du configurateur** (caisson, types, finitions, socle) : constantes en haut de `js/configurator.js`.
 - **Textes** : `js/i18n.js`.
 - **Photos** : placez-les dans `/img/`, ajoutez `img: '/img/nom.jpg'` à un produit et affichez `<img>` dans `productCard` et `produit` (`js/app.js`).
 - **Couleurs** : variables CSS en haut de `css/style.css`.
