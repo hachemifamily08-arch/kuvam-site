@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kuvam Décoration</title>
+  <meta name="description" content="Calligraphies, décoration et meubles modulables fabriqués à Blida.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Noto+Sans+Arabic:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <a href="#/" class="logo">Kuvam Décoration</a>
+    <nav id="nav"></nav>
+    <div class="tools">
+      <button id="langBtn" class="lang-btn" type="button">عربي</button>
+      <a href="#/panier" id="cartLink" class="cart-link">Panier (0)</a>
+    </div>
+  </header>
+
+  <main id="app"></main>
+  <footer class="footer" id="footer"></footer>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
